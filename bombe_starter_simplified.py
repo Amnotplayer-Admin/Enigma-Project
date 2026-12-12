@@ -46,10 +46,14 @@ def crib_alignments(ciphertext: str, crib: str) -> list[int]:
     >>> crib_alignments('AXYZ', 'A')
     [1, 2, 3]
     """
-    # TODO 1: Slide the crib over the ciphertext. Discard every offset
-    # with any plaintext/ciphertext letter collision (Enigma never
-    # enciphers a letter to itself). Return sorted zero-based offsets.
-    raise NotImplementedError('TODO 1: crib_alignments')
+    text, word = normalize(ciphertext), normalize(crib)
+    if not word:
+        raise ValueError('Crib must contain letters')
+    return [
+        offset
+        for offset in range(len(text) - len(word) + 1)
+        if all(p != c for p, c in zip(word, text[offset:]))
+    ]
 
 
 class CribMenu:
@@ -88,13 +92,12 @@ class CribMenu:
 
     def degrees(self) -> dict[str, int]:
         """Count incident edges; a repeated letter may make a useful test letter."""
-        # TODO 2: Return the incident edge count for each letter.
-        raise NotImplementedError('TODO 2: CribMenu.degrees')
+        return dict(Counter(letter for _, p, c in self._edges for letter in (p, c)))
 
     def suggested_test_letter(self) -> str:
         """Choose a frequently occurring letter in the menu (ties alphabetical)."""
-        # TODO 2: Prefer the highest-degree letter; alphabetically on ties.
-        raise NotImplementedError('TODO 2: suggested_test_letter')
+        degrees = self.degrees()
+        return min(degrees, key=lambda letter: (-degrees[letter], letter))
 
 
 def _core_tables(order: tuple[str, str, str], positions: str, last_index: int) -> list[tuple[int, ...]]:
@@ -103,13 +106,6 @@ def _core_tables(order: tuple[str, str, str], positions: str, last_index: int) -
     No plugboard. Rotor stepping occurs once BEFORE each table is sampled.
     It reuses Phase 1's public Rotor interface, not private machine fields.
     """
-    # TODO 4: Construct three Phase 1 Rotor objects and a Reflector.
-    # For i in range(last_index + 1):
-    #   * check notch states BEFORE movement
-    #   * advance the necessary rotors
-    #   * for every contact x=0..25, calculate rotor-only transformation
-    #     R_i(x) using forward rotor trip, reflector, backward rotor trip
-    # Return a list of length last_index+1, each a tuple of 26 indices.
     raise NotImplementedError('TODO 4: _core_tables')
 
 
@@ -164,12 +160,25 @@ class BombeSimulator:
         >>> c = make_machine(positions='ABC').process_text('HELLOWORLD')
         >>> ('I', 'II', 'III'), 'ABC', 0  # doctest: +SKIP
         """
-        # TODO 3: Exhaustively try each allowed rotor order, three-letter
-        # starting windows, and valid crib offset using make_machine(...).
-        # Decrypt from index 0, since stepping before the crib still matters.
-        # Return ALL matches as (order_tuple, windows, offset), in exploration
-        # order, not just the first match.
-        raise NotImplementedError('TODO 3: search_no_plugboard')
+        orders = list(permutations(ROTOR_SPECS, 3)) if orders is None else [tuple(o) for o in orders]
+        if positions is None:
+            positions = [''.join(p) for p in product(ALPHABET, repeat=3)]
+        else:
+            positions = [p.upper() for p in positions]
+        valid = self.alignments()
+        offsets = valid if offsets is None else [o for o in offsets if o in valid]
+        if not offsets:
+            return []
+        size = len(self._crib)
+        prefix = self._ciphertext[:max(offsets) + size]
+        matches = []
+        for order in orders:
+            for windows in positions:
+                decoded = make_machine(positions=windows, order=order).process_text(prefix)
+                for offset in offsets:
+                    if decoded[offset:offset + size] == self._crib:
+                        matches.append((order, windows, offset))
+        return matches
 
     def propagate(self, menu: CribMenu, order: tuple[str, str, str], positions: str,
                   test_letter: str, guessed_partner: str, max_pairs: int = 10) -> dict:
@@ -182,14 +191,6 @@ class BombeSimulator:
         An unvisited edge remains UNCHECKED; a success is a *possible* stop,
         not proof that a complete plugboard consistent with the crib exists.
         """
-        # TODO 5: Build rotor-only permutation tables with _core_tables.
-        # Let S be the unknown reciprocal plugboard, R_i the rotor+reflector
-        # core at absolute index i: S(C_i) = R_i(S(P_i)).
-        # Begin with S(test_letter)=guessed_partner and its reciprocal.
-        # Propagate until nothing new is learned. Contradictions must raise
-        # ValueError. Reject > max_pairs nontrivial swaps.
-        # Return partial mapping, pair list, fixed letters, and counts of
-        # checked / unresolved menu edges (see instructor specification).
         raise NotImplementedError('TODO 5: BombeSimulator.propagate')
 
     def run_menu(self, menu: CribMenu, order: tuple[str, str, str],
@@ -200,9 +201,6 @@ class BombeSimulator:
         Recommended initial exercise: supply 2-5 possible initial windows, NOT
         all 17,576. The optional partner list enables a classroom hypothesis.
         """
-        # TODO 6: For each candidate starting window and each hypothesized
-        # partner, call propagate(). Discard contradictions and report all
-        # surviving partial hypotheses. Never claim they are complete keys.
         raise NotImplementedError('TODO 6: BombeSimulator.run_menu')
 
 
@@ -217,9 +215,6 @@ class CandidateChecker:
         self._ciphertext = normalize(ciphertext)
 
     def check(self, order: tuple[str, str, str], positions: str, pairs=()) -> dict:
-        # TODO 7: Build a fresh completed Phase 1 machine with ALL proposed
-        # plugboard pairs, decrypt the ciphertext, and check its crib slice.
-        # Return a dict matching the documented instructor interface.
         raise NotImplementedError('TODO 7: CandidateChecker.check')
 
 
